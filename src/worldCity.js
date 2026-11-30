@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPortalSignTexture } from './world357.js';
+import { createGtaSportsCar } from './vehicles.js';
 
 // Geradores de texturas procedurais PBR realistas (asfalto, calçada, fachadas e letreiros de lojas)
 function createAsphaltTexture() {
@@ -764,6 +765,182 @@ export function createWorldCity(scene) {
         p.mesh.rotation.y = p.dir > 0 ? Math.PI : 0;
       }
     });
+
+    // Rotação dos marcadores de entrada das lojas & carro no showroom
+    shopDoorRings.forEach((r) => {
+      r.rotation.z += dt * 1.4;
+    });
+    if (showroomCar) {
+      showroomCar.group.rotation.y += dt * 0.55;
+    }
+  }
+
+  // 9. 4 Lojas Entráveis na Avenida Central + Interiores 3D Reais!
+  const enterableShops = [
+    { id: 'autos', name: 'LOS OASIS AUTOS', desc: 'Concessionária: equipe o Supercarro GTA e mude a pintura!', x: -16, z: 18, color: 0xff5252 },
+    { id: 'moda', name: 'MODA URBANA', desc: 'Loja de Roupas: abra o Provador 3D [P] para mudar seu visual!', x: 16, z: 18, color: 0xe040fb },
+    { id: 'mercado', name: 'MERCADO 24H', desc: 'Conveniência: recarregue energias e ganhe +250 Créditos!', x: -16, z: -18, color: 0x00e676 },
+    { id: 'banco', name: 'BANCO METRÓPOLE', desc: 'Agência Central: resgate recompensas da cidade (+500 CR)!', x: 16, z: -18, color: 0x40c4ff }
+  ];
+
+  const shopDoorRings = [];
+  enterableShops.forEach((sh) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(2.0, 0.14, 10, 32),
+      new THREE.MeshStandardMaterial({ color: sh.color, emissive: sh.color, emissiveIntensity: 2.0 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(sh.x, 0.42, sh.z);
+    group.add(ring);
+    shopDoorRings.push(ring);
+
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 1.6, 4.2, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: sh.color,
+        transparent: true,
+        opacity: 0.18,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    beam.position.set(sh.x, 2.5, sh.z);
+    group.add(beam);
+  });
+
+  // Sala 3D de Interior das Lojas (posicionada isolada dentro do limite do mundo em x = 260, z = 260)
+  const INTERIOR_ORIGIN = new THREE.Vector3(260, 0, 260);
+  const interiorGroup = new THREE.Group();
+  interiorGroup.position.copy(INTERIOR_ORIGIN);
+  interiorGroup.visible = false;
+  group.add(interiorGroup);
+
+  const intFloorMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd8dce3,
+    roughness: 0.18,
+    metalness: 0.15,
+    clearcoat: 0.7
+  });
+  const intWallMat = new THREE.MeshStandardMaterial({ color: 0x222936, roughness: 0.75 });
+  const intFloor = new THREE.Mesh(new THREE.BoxGeometry(20, 0.4, 20), intFloorMat);
+  intFloor.position.y = -0.2;
+  intFloor.receiveShadow = true;
+  const intCeil = new THREE.Mesh(new THREE.BoxGeometry(20, 0.4, 20), intWallMat);
+  intCeil.position.y = 6.2;
+  const wallN = new THREE.Mesh(new THREE.BoxGeometry(20, 6.4, 0.5), intWallMat);
+  wallN.position.set(0, 3.0, -10);
+  const wallS = wallN.clone();
+  wallS.position.z = 10;
+  const wallW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.4, 20), intWallMat);
+  wallW.position.set(-10, 3.0, 0);
+  const wallE = wallW.clone();
+  wallE.position.x = 10;
+
+  const intLight1 = new THREE.PointLight(0xfff1d6, 4.5, 28, 1.3);
+  intLight1.position.set(0, 5.2, 0);
+  const intLight2 = new THREE.PointLight(0x66e0ff, 2.5, 24, 1.4);
+  intLight2.position.set(-5, 4.5, -5);
+  interiorGroup.add(intFloor, intCeil, wallN, wallS, wallW, wallE, intLight1, intLight2);
+
+  // Tapete de saída
+  const exitMatMesh = new THREE.Mesh(
+    new THREE.TorusGeometry(1.6, 0.12, 8, 28),
+    new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 2.0 })
+  );
+  exitMatMesh.rotation.x = Math.PI / 2;
+  exitMatMesh.position.set(0, 0.12, 7.6);
+  interiorGroup.add(exitMatMesh);
+
+  // Decoração específica por tipo de loja
+  const roomProps = {
+    autos: new THREE.Group(),
+    moda: new THREE.Group(),
+    mercado: new THREE.Group(),
+    banco: new THREE.Group()
+  };
+
+  // Showroom Concessionária com Supercarro GTA girando na plataforma!
+  const pedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.8, 4.2, 0.35, 32),
+    new THREE.MeshStandardMaterial({ color: 0x151c26, metalness: 0.7, roughness: 0.25 })
+  );
+  pedestal.position.set(0, 0.18, -2.5);
+  const showroomCar = createGtaSportsCar('#c62828');
+  showroomCar.group.position.set(0, 0.36, -2.5);
+  roomProps.autos.add(pedestal, showroomCar.group);
+
+  // Loja de Roupas (araras + espelho)
+  for (let r = -1; r <= 1; r += 2) {
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.2, 0.6), new THREE.MeshStandardMaterial({ color: 0x6a1b9a, roughness: 0.5 }));
+    rack.position.set(r * 5.2, 1.1, -2);
+    roomProps.moda.add(rack);
+  }
+  const mirror = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 3.8, 0.18),
+    new THREE.MeshPhysicalMaterial({ color: 0xaad8ff, metalness: 0.95, roughness: 0.04, clearcoat: 1.0 })
+  );
+  mirror.position.set(0, 2.1, -9.4);
+  roomProps.moda.add(mirror);
+
+  // Mercado 24H (corredores de prateleiras + balcão)
+  for (let a = -1; a <= 1; a++) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.3, 8.5), new THREE.MeshStandardMaterial({ color: 0x1b7a46, roughness: 0.6 }));
+    shelf.position.set(a * 4.5, 1.15, -2.5);
+    roomProps.mercado.add(shelf);
+  }
+
+  // Banco Metrópole (balcão de mármore + porta de cofre circular de aço)
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(11, 1.3, 1.4), new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: 0.3 }));
+  counter.position.set(0, 0.65, -3.5);
+  const vaultDoor = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.4, 2.4, 0.5, 24),
+    new THREE.MeshStandardMaterial({ color: 0x90a4ae, metalness: 0.92, roughness: 0.2 })
+  );
+  vaultDoor.rotation.x = Math.PI / 2;
+  vaultDoor.position.set(0, 2.6, -9.5);
+  roomProps.banco.add(counter, vaultDoor);
+
+  Object.values(roomProps).forEach((g) => {
+    g.visible = false;
+    interiorGroup.add(g);
+  });
+
+  let activeShop = null;
+
+  function getNearbyShop(playerPos) {
+    if (activeShop) return null;
+    for (let i = 0; i < enterableShops.length; i++) {
+      const s = enterableShops[i];
+      if (Math.hypot(playerPos.x - s.x, playerPos.z - s.z) < 6.8) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  function enterShop(shopId) {
+    const shop = enterableShops.find((s) => s.id === shopId);
+    if (!shop) return null;
+    activeShop = shop;
+    interiorGroup.visible = true;
+    scene.fog = null;
+    Object.entries(roomProps).forEach(([k, g]) => {
+      g.visible = k === shop.id;
+    });
+    return {
+      shop,
+      spawnPos: new THREE.Vector3(INTERIOR_ORIGIN.x, 0.1, INTERIOR_ORIGIN.z + 5.2)
+    };
+  }
+
+  function exitShop() {
+    if (!activeShop) return null;
+    const prev = activeShop;
+    activeShop = null;
+    interiorGroup.visible = false;
+    scene.fog = isNight ? nightFog : dayFog;
+    return new THREE.Vector3(prev.x + (prev.x < 0 ? 4.5 : -4.5), 0.35, prev.z);
   }
 
   return {
@@ -772,6 +949,14 @@ export function createWorldCity(scene) {
     returnPortalPos,
     plazaPos: new THREE.Vector3(45, 0.5, -45),
     shopLandmarks,
+    enterableShops,
+    interiorExitPos: new THREE.Vector3(INTERIOR_ORIGIN.x, 0.1, INTERIOR_ORIGIN.z + 7.6),
+    get activeShop() {
+      return activeShop;
+    },
+    getNearbyShop,
+    enterShop,
+    exitShop,
     get isNight() {
       return isNight;
     },

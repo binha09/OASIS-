@@ -127,12 +127,12 @@ function switchWorld(targetWorld, skipFlash = false) {
 
   if (targetWorld === 'city') {
     if (wasArena) player.setVehicleMode(prevVehicleBeforeArena);
-    if (player.vehicleMode === 'cycle') player.setVehicleMode('car');
+    if (player.vehicleMode === 'cycle') player.setVehicleMode('gta');
     if (!skipFlash) hud.showPortalFlash('ENTRANDO // CIDADE METRÓPOLE GTA');
     applyWorldVisibility(false);
     player.teleportTo(0, 0, 26, 0);
     hud.setWorldUI('city', hud.lastMissionUI);
-    hud.showToast('CIDADE REALISTA — PRESSIONE [L] PARA DIA/NOITE', 'gold');
+    hud.showToast('CIDADE GTA — APROXIME-SE DAS LOJAS E APERTE [E] PARA ENTRAR!', 'gold');
   } else if (targetWorld === 'world357') {
     if (wasArena) player.setVehicleMode(prevVehicleBeforeArena);
     if (!skipFlash) hud.showPortalFlash('ATRAVESSANDO PORTAL // MUNDO 357');
@@ -165,6 +165,119 @@ function toggleCustomizer(forceState) {
   hud.setCustomizerOpen(next);
 }
 
+let cityCreditsBonus = 0;
+let nearbyShopCache = null;
+
+function getCurrentDiscTargets() {
+  return activeWorld === 'grid'
+    ? missions.discTargets
+    : activeWorld === 'arena'
+    ? discArena.discTargets
+    : [];
+}
+
+function handleEnterOrExitShop() {
+  if (activeWorld !== 'city') return;
+
+  if (worldCity.activeShop) {
+    const outPos = worldCity.exitShop();
+    hud.showShopPanel(null);
+    hud.setInteractPrompt(null);
+    if (outPos) {
+      player.teleportTo(outPos.x, outPos.y, outPos.z, 0);
+    }
+    hud.showToast('VOCÊ SAIU PARA A AVENIDA');
+    return;
+  }
+
+  const near = worldCity.getNearbyShop(player.position);
+  if (!near) return;
+
+  const entered = worldCity.enterShop(near.id);
+  if (!entered) return;
+
+  player.setVehicleMode('avatar');
+  player.teleportTo(entered.spawnPos.x, entered.spawnPos.y, entered.spawnPos.z, 0);
+  hud.setInteractPrompt(null);
+
+  let actions = [];
+  if (near.id === 'autos') {
+    actions = [
+      {
+        label: 'EQUIPAR SUPERCARRO GTA (VERMELHO)',
+        onClick: () => {
+          player.setGtaCarPaint('#c62828');
+          handleEnterOrExitShop();
+          player.setVehicleMode('gta');
+          hud.showToast('SUPERCARRO GTA VERMELHO EQUIPADO!', 'gold');
+        }
+      },
+      {
+        label: 'SUPERCARRO GTA (PRETO FOSCO)',
+        onClick: () => {
+          player.setGtaCarPaint('#14171d');
+          handleEnterOrExitShop();
+          player.setVehicleMode('gta');
+          hud.showToast('SUPERCARRO GTA PRETO EQUIPADO!', 'gold');
+        }
+      },
+      {
+        label: 'SUPERCARRO GTA (AZUL METÁLICO)',
+        onClick: () => {
+          player.setGtaCarPaint('#1565c0');
+          handleEnterOrExitShop();
+          player.setVehicleMode('gta');
+          hud.showToast('SUPERCARRO GTA AZUL EQUIPADO!', 'gold');
+        }
+      },
+      {
+        label: 'EQUIPAR LIGHT RUNNER TRON',
+        onClick: () => {
+          handleEnterOrExitShop();
+          player.setVehicleMode('car');
+          hud.showToast('LIGHT RUNNER EQUIPADO!', 'gold');
+        }
+      }
+    ];
+  } else if (near.id === 'moda') {
+    actions = [
+      {
+        label: 'ABRIR PROVADOR 3D [P]',
+        onClick: () => {
+          toggleCustomizer(true);
+        }
+      }
+    ];
+  } else if (near.id === 'mercado') {
+    actions = [
+      {
+        label: 'COMPRAR ENERGÉTICO (+250 CR)',
+        onClick: () => {
+          cityCreditsBonus += 250;
+          hud.setCredits(cityCreditsBonus);
+          audio.playCheckpoint();
+          hud.showToast('ENERGIA RECARREGADA! +250 CR', 'gold');
+        }
+      }
+    ];
+  } else if (near.id === 'banco') {
+    actions = [
+      {
+        label: 'RESGATAR BÔNUS DA CIDADE (+500 CR)',
+        onClick: () => {
+          cityCreditsBonus += 500;
+          hud.setCredits(cityCreditsBonus);
+          audio.playKeyUnlocked();
+          hud.showToast('DEPÓSITO RECEBIDO! +500 CR', 'gold');
+        }
+      }
+    ];
+  }
+
+  hud.showShopPanel(near, actions);
+  hud.showToast(`BEM-VINDO A ${near.name}!`, 'gold');
+}
+
 const hud = createHUD({
   onSelectMission: (idx) => {
     audio.init();
@@ -177,13 +290,26 @@ const hud = createHUD({
       hud.showToast('Na Arena de Discos você combate a pé!');
       return;
     }
+    if (worldCity.activeShop && mode !== 'avatar') {
+      hud.showToast('Saia da loja [E] para dirigir veículos!');
+      return;
+    }
     const m = player.setVehicleMode(mode);
     const labels = {
       cycle: 'LIGHT CYCLE GEN-5 ATIVA',
       car: 'CARRO LIGHT RUNNER ATIVO',
+      gta: 'SUPERCARRO GTA ATIVO',
       avatar: 'MODO AVATAR REALISTA'
     };
     hud.showToast(labels[m] || m);
+  },
+  onInteract: () => {
+    audio.init();
+    handleEnterOrExitShop();
+  },
+  onExitShop: () => {
+    audio.init();
+    handleEnterOrExitShop();
   },
   onToggleCustomizer: (force) => {
     audio.init();
@@ -289,21 +415,24 @@ window.addEventListener('keydown', (e) => {
     applyCityBloom();
     hud.showToast(night ? 'CIDADE À NOITE // LUZES LIGADAS' : 'CIDADE AO ENTARDECER // DIA');
   } else if (e.code === 'KeyF') {
-    player.throwDisc(camera);
+    player.throwDisc(camera, getCurrentDiscTargets());
   } else if (e.code === 'KeyE') {
-    if (player.triggerScanner()) {
+    if (activeWorld === 'city' && (worldCity.activeShop || worldCity.getNearbyShop(player.position))) {
+      handleEnterOrExitShop();
+    } else if (player.triggerScanner()) {
       missions.notifyScannerUsed();
     }
   } else if (e.code === 'KeyV' || e.code === 'Tab') {
     e.preventDefault();
-    if (activeWorld === 'arena') {
-      hud.showToast('Na Arena de Discos você combate a pé!');
+    if (activeWorld === 'arena' || worldCity.activeShop) {
+      hud.showToast('Neste local você se move a pé!');
       return;
     }
     const m = player.cycleVehicleMode();
     const labels = {
       cycle: 'LIGHT CYCLE GEN-5 ATIVA',
       car: 'CARRO LIGHT RUNNER ATIVO',
+      gta: 'SUPERCARRO GTA ATIVO',
       avatar: 'MODO AVATAR REALISTA'
     };
     hud.showToast(labels[m] || m);
@@ -354,8 +483,8 @@ window.addEventListener('pointerup', (e) => {
   if (!gameStarted) return;
   player.handlePointerUp();
   const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-  if (moved < 6 && e.target === canvas && e.button === 0 && !player.customizerActive) {
-    player.throwDisc(camera);
+  if (moved < 10 && e.target === canvas && e.button === 0 && !player.customizerActive) {
+    player.throwDisc(camera, getCurrentDiscTargets());
   }
 });
 
@@ -368,7 +497,7 @@ document.querySelectorAll('.t-btn').forEach((btn) => {
     e.stopPropagation();
     audio.init();
     if (key) player.setKey(key, true);
-    if (action === 'disc') player.throwDisc(camera);
+    if (action === 'disc') player.throwDisc(camera, getCurrentDiscTargets());
     if (action === 'scan' && player.triggerScanner()) missions.notifyScannerUsed();
   });
 
@@ -466,12 +595,24 @@ function animate() {
         if (distRet < 5.5) switchWorld('grid');
       }
     } else if (activeWorld === 'city') {
-      if (!arController.isActive && !player.customizerActive && portalCooldown <= 0) {
-        const distRet = Math.hypot(
-          player.position.x - worldCity.returnPortalPos.x,
-          player.position.z - worldCity.returnPortalPos.z
-        );
-        if (distRet < 5.0) switchWorld('grid');
+      if (worldCity.activeShop) {
+        // Mantém o jogador dentro dos limites da sala 3D da loja (260, 260)
+        player.position.x = THREE.MathUtils.clamp(player.position.x, 251.5, 268.5);
+        player.position.z = THREE.MathUtils.clamp(player.position.z, 251.5, 268.5);
+        hud.setInteractPrompt(null);
+      } else {
+        const near = worldCity.getNearbyShop(player.position);
+        if (near !== nearbyShopCache) {
+          nearbyShopCache = near;
+          hud.setInteractPrompt(near ? `[E] ENTRAR EM ${near.name}` : null);
+        }
+        if (!arController.isActive && !player.customizerActive && portalCooldown <= 0) {
+          const distRet = Math.hypot(
+            player.position.x - worldCity.returnPortalPos.x,
+            player.position.z - worldCity.returnPortalPos.z
+          );
+          if (distRet < 5.0) switchWorld('grid');
+        }
       }
     } else if (activeWorld === 'arena') {
       if (!arController.isActive && !player.customizerActive && portalCooldown <= 0) {
@@ -509,23 +650,34 @@ function animate() {
           { x: worldGrid.arenaPortalPos.x, z: worldGrid.arenaPortalPos.z, color: '#ff4500', size: 5 }
         ];
       } else if (activeWorld === 'city') {
-        waypoints = [
-          {
-            position: worldCity.plazaPos.clone().add(new THREE.Vector3(0, 6, 0)),
-            label: 'PRAÇA CENTRAL',
-            amber: false
-          },
-          {
-            position: worldCity.returnPortalPos.clone().add(new THREE.Vector3(0, 7, 0)),
-            label: 'PORTAL THE GRID',
-            amber: true
-          }
-        ];
-        radarTargets = [
-          { x: worldCity.plazaPos.x, z: worldCity.plazaPos.z, color: '#00e676', size: 4.5 },
-          { x: worldCity.returnPortalPos.x, z: worldCity.returnPortalPos.z, color: '#00f3ff', size: 5 },
-          ...worldCity.shopLandmarks.map((s) => ({ x: s.x, z: s.z, color: '#ffab40', size: 3.5 }))
-        ];
+        if (worldCity.activeShop) {
+          waypoints = [
+            {
+              position: worldCity.interiorExitPos.clone().add(new THREE.Vector3(0, 1.8, 0)),
+              label: 'SAIR [E]',
+              amber: false
+            }
+          ];
+          radarTargets = [];
+        } else {
+          waypoints = [
+            ...worldCity.enterableShops.map((s) => ({
+              position: new THREE.Vector3(s.x, 3.2, s.z),
+              label: s.name,
+              amber: s.id === 'autos' || s.id === 'moda'
+            })),
+            {
+              position: worldCity.returnPortalPos.clone().add(new THREE.Vector3(0, 7, 0)),
+              label: 'PORTAL THE GRID',
+              amber: false
+            }
+          ];
+          radarTargets = [
+            { x: worldCity.plazaPos.x, z: worldCity.plazaPos.z, color: '#00e676', size: 4.5 },
+            { x: worldCity.returnPortalPos.x, z: worldCity.returnPortalPos.z, color: '#00f3ff', size: 5 },
+            ...worldCity.enterableShops.map((s) => ({ x: s.x, z: s.z, color: '#ffd166', size: 4.2 }))
+          ];
+        }
       } else if (activeWorld === 'world357') {
         waypoints = [
           {

@@ -126,11 +126,12 @@
         </div>
       </div>
 
-      <!-- Seletor direto: Avatar / Light Cycle / Light Runner (Carro) -->
-      <div class="vehicle-switcher" id="vehicle-switcher">
-        <button class="v-tab active" data-mode="cycle">MOTO TRON</button>
-        <button class="v-tab" data-mode="car">CARRO RUNNER</button>
-        <button class="v-tab" data-mode="avatar">AVATAR A PÉ</button>
+      <!-- Seletor direto: Moto / Light Runner / Carro GTA / Avatar -->
+      <div class="vehicle-switcher four" id="vehicle-switcher">
+        <button class="v-tab active" data-mode="cycle">MOTO</button>
+        <button class="v-tab" data-mode="car">RUNNER</button>
+        <button class="v-tab" data-mode="gta">CARRO GTA</button>
+        <button class="v-tab" data-mode="avatar">AVATAR</button>
       </div>
 
       <div class="action-bar">
@@ -175,6 +176,19 @@
     </div>
 
     <div id="toast-container"></div>
+
+    <!-- Prompt Interativo de Entrada/Saída de Lojas na Cidade GTA -->
+    <button id="interact-prompt" class="interact-prompt hidden">[E] ENTRAR NA LOJA</button>
+
+    <!-- Painel Interativo dentro da Loja (Concessionária / Roupas / Mercado / Banco) -->
+    <div id="shop-panel" class="shop-panel hidden">
+      <div class="shop-panel-header">
+        <h3 id="shop-panel-title">LOJA</h3>
+        <button id="btn-exit-shop" class="hud-btn accent-357">SAIR PARA A RUA [E]</button>
+      </div>
+      <p id="shop-panel-desc" class="mission-desc"></p>
+      <div id="shop-panel-actions" class="shop-actions"></div>
+    </div>
 
     <!-- Radar Holográfico -->
     <div class="hud-panel radar-panel">

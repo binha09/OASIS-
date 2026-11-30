@@ -43,6 +43,12 @@ export function createHUD(callbacks) {
   const radarCoordsEl = document.getElementById('radar-coords');
   const portalFlashEl = document.getElementById('portal-flash');
   const portalFlashTextEl = document.getElementById('portal-flash-text');
+  const interactPromptEl = document.getElementById('interact-prompt');
+  const shopPanelEl = document.getElementById('shop-panel');
+  const shopPanelTitleEl = document.getElementById('shop-panel-title');
+  const shopPanelDescEl = document.getElementById('shop-panel-desc');
+  const shopPanelActionsEl = document.getElementById('shop-panel-actions');
+  const btnExitShop = document.getElementById('btn-exit-shop');
 
   const btnAR = document.getElementById('btn-ar');
   const btnWebXR = document.getElementById('btn-webxr');
@@ -82,6 +88,8 @@ export function createHUD(callbacks) {
   btnCity.addEventListener('click', () => callbacks.onCityAction());
   btnDayNight.addEventListener('click', () => callbacks.onToggleDayNight());
   btnArena.addEventListener('click', () => callbacks.onArenaAction());
+  interactPromptEl?.addEventListener('click', () => callbacks.onInteract());
+  btnExitShop?.addEventListener('click', () => callbacks.onExitShop());
   btnRestartDuel?.addEventListener('click', () => callbacks.onRestartDuel());
   btnCamera.addEventListener('click', () => callbacks.onToggleCamera());
   btnAudio.addEventListener('click', () => callbacks.onToggleAudio());
@@ -245,6 +253,33 @@ export function createHUD(callbacks) {
     arenaBossHpTextEl.textContent = `${bossHp} / ${bossMaxHp}`;
     const bpct = bossMaxHp > 0 ? (bossHp / bossMaxHp) * 100 : 0;
     arenaBossHpBarEl.style.width = `${bpct}%`;
+  }
+
+  function setInteractPrompt(text) {
+    if (text) {
+      interactPromptEl.textContent = text;
+      interactPromptEl.classList.remove('hidden');
+    } else {
+      interactPromptEl.classList.add('hidden');
+    }
+  }
+
+  function showShopPanel(shop, actions = []) {
+    if (!shop) {
+      shopPanelEl.classList.add('hidden');
+      return;
+    }
+    shopPanelTitleEl.textContent = shop.name;
+    shopPanelDescEl.textContent = shop.desc;
+    shopPanelActionsEl.innerHTML = '';
+    actions.forEach((act) => {
+      const b = document.createElement('button');
+      b.className = 'hud-btn accent-gold';
+      b.textContent = act.label;
+      b.addEventListener('click', act.onClick);
+      shopPanelActionsEl.appendChild(b);
+    });
+    shopPanelEl.classList.remove('hidden');
   }
 
   function flashDamage() {
@@ -460,6 +495,7 @@ export function createHUD(callbacks) {
     const modeNames = {
       cycle: 'LIGHT CYCLE',
       car: 'LIGHT RUNNER',
+      gta: 'SUPERCARRO GTA',
       avatar: 'AVATAR A PÉ'
     };
     modeBadgeEl.textContent = arActive ? 'VISOR AR' : modeNames[player.vehicleMode] || 'AVATAR';
@@ -486,6 +522,8 @@ export function createHUD(callbacks) {
     setVehicleTab,
     setWorldUI,
     updateArenaHUD,
+    setInteractPrompt,
+    showShopPanel,
     flashDamage,
     get lastMissionUI() {
       return lastMissionUI;

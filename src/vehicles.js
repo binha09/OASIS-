@@ -352,3 +352,124 @@ export function createLightRunnerCar(accentHex = '#00f3ff') {
     }
   };
 }
+
+// =========================================================================
+// 3. SUPERCARRO ESPORTIVO REALISTA (ESTILO GTA — COMPRÁVEL NA CONCESSIONÁRIA)
+// =========================================================================
+export function createGtaSportsCar(paintHex = '#c62828') {
+  const group = new THREE.Group();
+
+  const paintMat = new THREE.MeshPhysicalMaterial({
+    color: paintHex,
+    metalness: 0.72,
+    roughness: 0.16,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05
+  });
+  const carbonMat = new THREE.MeshStandardMaterial({
+    color: 0x16191f,
+    metalness: 0.45,
+    roughness: 0.4
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0e1a26,
+    metalness: 0.9,
+    roughness: 0.06,
+    clearcoat: 1.0,
+    transparent: true,
+    opacity: 0.78
+  });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd8dee6, metalness: 0.92, roughness: 0.18 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.82 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3d1, emissiveIntensity: 2.2 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff1e1e, emissive: 0xff1100, emissiveIntensity: 2.0 });
+
+  // Carroceria baixa esportiva
+  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.56, 4.75), paintMat);
+  lowerBody.position.set(0, 0.56, 0);
+  const hoodSlope = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.28, 1.65), paintMat);
+  hoodSlope.position.set(0, 0.8, -1.45);
+  hoodSlope.rotation.x = 0.12;
+  const rearDeck = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.34, 1.35), paintMat);
+  rearDeck.position.set(0, 0.86, 1.55);
+  const splitter = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.1, 4.92), carbonMat);
+  splitter.position.set(0, 0.28, 0);
+
+  // Cabine envidraçada + teto esportivo
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.54, 2.05), glassMat);
+  cabin.position.set(0, 1.08, 0.15);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 1.35), carbonMat);
+  roof.position.set(0, 1.36, 0.25);
+
+  // Aerofólio traseiro
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.08, 0.32), carbonMat);
+  wing.position.set(0, 1.18, 2.22);
+  [-0.7, 0.7].forEach((wx) => {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.18), carbonMat);
+    strut.position.set(wx, 1.04, 2.18);
+    group.add(strut);
+  });
+
+  // Faróis & Lanternas LED
+  [-0.72, 0.72].forEach((lx) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.08), headMat);
+    hl.position.set(lx, 0.68, -2.38);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.08), tailMat);
+    tl.position.set(lx, 0.76, 2.38);
+    group.add(hl, tl);
+  });
+
+  const headlight = new THREE.PointLight(0xfff1cc, 3.8, 38, 1.5);
+  headlight.position.set(0, 0.85, -3.1);
+
+  group.add(lowerBody, hoodSlope, rearDeck, splitter, cabin, roof, wing, headlight);
+
+  // 4 Rodas esportivas com esterçamento dianteiro
+  const wheels = [];
+  const frontSteer = [];
+  [
+    [-1.06, -1.48, true],
+    [1.06, -1.48, true],
+    [-1.08, 1.48, false],
+    [1.08, 1.48, false]
+  ].forEach(([wx, wz, isFront]) => {
+    const sp = new THREE.Group();
+    sp.position.set(wx, 0.42, wz);
+    group.add(sp);
+    const spin = new THREE.Group();
+    sp.add(spin);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 24), tireMat);
+    tire.rotation.z = Math.PI / 2;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.36, 10), rimMat);
+    rim.rotation.z = Math.PI / 2;
+    spin.add(tire, rim);
+    wheels.push(spin);
+    if (isFront) frontSteer.push(sp);
+  });
+
+  const avatarMount = new THREE.Group();
+  avatarMount.position.set(-0.42, 0.46, 0.28);
+  group.add(avatarMount);
+
+  enableShadows(group);
+
+  return {
+    group,
+    avatarMount,
+    setPaintColor(hex) {
+      paintMat.color.set(hex);
+    },
+    setAccentColor(hex) {
+      paintMat.color.set(hex);
+    },
+    updateVisuals(dt, speed, steerAngle) {
+      const spin = speed * dt * 2.1;
+      wheels.forEach((w) => {
+        w.rotation.x -= spin;
+      });
+      frontSteer.forEach((p) => {
+        p.rotation.y = steerAngle * 0.4;
+      });
+    }
+  };
+}

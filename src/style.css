@@ -481,6 +481,65 @@ body {
   margin-bottom: 8px;
 }
 
+.vehicle-switcher.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.interact-prompt {
+  position: fixed;
+  bottom: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  pointer-events: auto;
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: #fff;
+  background: linear-gradient(90deg, rgba(0, 48, 36, 0.92), rgba(0, 108, 76, 0.9));
+  border: 1.5px solid #00ff9d;
+  box-shadow: 0 0 22px rgba(0, 255, 157, 0.45);
+  padding: 10px 22px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.shop-panel {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 36px));
+  z-index: 28;
+  pointer-events: auto;
+  background: linear-gradient(155deg, rgba(8, 18, 34, 0.94), rgba(4, 10, 22, 0.92));
+  border: 1px solid var(--cyan);
+  box-shadow: 0 0 32px rgba(0, 243, 255, 0.28);
+  backdrop-filter: blur(12px);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.shop-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.shop-panel-header h3 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: #ffd166;
+}
+
+.shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .v-tab {
   background: rgba(0, 243, 255, 0.06);
   border: 1px solid rgba(0, 243, 255, 0.25);

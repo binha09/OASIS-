@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRealisticAvatar } from './avatar.js';
-import { createLightCycleGen5, createLightRunnerCar } from './vehicles.js';
+import { createLightCycleGen5, createLightRunnerCar, createGtaSportsCar } from './vehicles.js';
 
 export function createPlayer(scene, audio) {
   const root = new THREE.Group();
@@ -13,14 +13,17 @@ export function createPlayer(scene, audio) {
   const avatar = createRealisticAvatar();
   const cycle = createLightCycleGen5(avatar.config.accentColor);
   const car = createLightRunnerCar(avatar.config.accentColor);
+  const gtaCar = createGtaSportsCar('#c62828');
 
   tiltGroup.add(cycle.group);
   tiltGroup.add(car.group);
+  tiltGroup.add(gtaCar.group);
 
   // Avatar começa montado na Light Cycle Gen-5
-  let vehicleMode = 'cycle'; // 'cycle' | 'car' | 'avatar'
+  let vehicleMode = 'cycle'; // 'cycle' | 'car' | 'gta' | 'avatar'
   cycle.avatarMount.add(avatar.group);
   car.group.visible = false;
+  gtaCar.group.visible = false;
 
   // --- Rastros de Luz Duplos (1 para Moto, 2 para Carro Light Runner) ---
   function createRibbonTrail(colorHex) {
@@ -198,6 +201,7 @@ export function createPlayer(scene, audio) {
     if (arActive) {
       cycle.group.visible = false;
       car.group.visible = false;
+      gtaCar.group.visible = false;
       avatar.group.visible = false;
       trailLeft.mesh.visible = false;
       trailRight.mesh.visible = false;
@@ -207,6 +211,7 @@ export function createPlayer(scene, audio) {
     if (customizerActive) {
       cycle.group.visible = false;
       car.group.visible = false;
+      gtaCar.group.visible = false;
       avatar.group.visible = true;
       trailLeft.mesh.visible = false;
       trailRight.mesh.visible = false;
@@ -216,10 +221,12 @@ export function createPlayer(scene, audio) {
     if (isFirstPerson) {
       cycle.group.visible = vehicleMode === 'cycle';
       car.group.visible = vehicleMode === 'car';
+      gtaCar.group.visible = vehicleMode === 'gta';
       avatar.group.visible = vehicleMode !== 'avatar';
     } else {
       cycle.group.visible = vehicleMode === 'cycle';
       car.group.visible = vehicleMode === 'car';
+      gtaCar.group.visible = vehicleMode === 'gta';
       avatar.group.visible = true;
     }
   }
@@ -232,6 +239,8 @@ export function createPlayer(scene, audio) {
       cycle.avatarMount.add(avatar.group);
     } else if (vehicleMode === 'car') {
       car.avatarMount.add(avatar.group);
+    } else if (vehicleMode === 'gta') {
+      gtaCar.avatarMount.add(avatar.group);
     } else {
       tiltGroup.add(avatar.group);
     }
@@ -246,7 +255,7 @@ export function createPlayer(scene, audio) {
   }
 
   function cycleVehicleMode() {
-    const order = ['cycle', 'car', 'avatar'];
+    const order = ['cycle', 'car', 'gta', 'avatar'];
     const idx = (order.indexOf(vehicleMode) + 1) % order.length;
     return setVehicleMode(order[idx]);
   }
@@ -268,6 +277,7 @@ export function createPlayer(scene, audio) {
       // Restaura o avatar no veículo atual
       if (vehicleMode === 'cycle') cycle.avatarMount.add(avatar.group);
       else if (vehicleMode === 'car') car.avatarMount.add(avatar.group);
+      else if (vehicleMode === 'gta') gtaCar.avatarMount.add(avatar.group);
       else tiltGroup.add(avatar.group);
     }
   }
@@ -306,39 +316,62 @@ export function createPlayer(scene, audio) {
     return true;
   }
 
-  function throwDisc(camera) {
+  function throwDisc(camera, targetList = []) {
     if (discCooldown > 0 || activeDiscs.length >= 2) return false;
-    discCooldown = 0.28;
+    discCooldown = 0.24;
 
     const accent = avatar.config.accentColor;
     const discMat = new THREE.MeshStandardMaterial({
       color: accent,
       emissive: accent,
-      emissiveIntensity: 2.4
+      emissiveIntensity: 2.6
     });
 
     const discMesh = new THREE.Group();
-    const outer = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.085, 8, 24), discMat);
+    const outer = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.09, 8, 24), discMat);
     outer.rotation.x = Math.PI / 2;
     const inner = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 0.34, 20),
+      new THREE.RingGeometry(0.18, 0.36, 20),
       new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
     );
     inner.rotation.x = Math.PI / 2;
-    const discLight = new THREE.PointLight(accent, 3.6, 18, 1.5);
+    const discLight = new THREE.PointLight(accent, 3.8, 18, 1.5);
     discMesh.add(outer, inner, discLight);
 
-    const startPos = root.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+    const startPos = root.position.clone().add(new THREE.Vector3(0, 1.48, 0));
     discMesh.position.copy(startPos);
     scene.add(discMesh);
 
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
-    dir.normalize();
+    // Direção corrigida: nivelada no horizonte da câmera (nunca crava no chão em 3ª pessoa!)
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    const dir = new THREE.Vector3(camDir.x, Math.max(-0.08, Math.min(0.35, camDir.y + 0.14)), camDir.z).normalize();
+
+    // Assistência inteligente de mira (Soft Lock-On em alvos dentro do cone de visão)
+    let bestTarget = null;
+    let bestScore = 0.86; // ~30 graus de cone
+    for (let i = 0; i < targetList.length; i++) {
+      const t = targetList[i];
+      if (!t || !t.active || !t.position) continue;
+      const toT = t.position.clone().sub(startPos);
+      const dist = toT.length();
+      if (dist > 78 || dist < 1.5) continue;
+      toT.normalize();
+      const dot = toT.dot(dir);
+      if (dot > bestScore) {
+        bestScore = dot;
+        bestTarget = t;
+      }
+    }
+
+    if (bestTarget) {
+      dir.copy(bestTarget.position).sub(startPos).normalize();
+    }
 
     activeDiscs.push({
       mesh: discMesh,
       dir,
+      homingTarget: bestTarget,
       traveled: 0,
       bounces: 0,
       returning: false,
@@ -438,10 +471,10 @@ export function createPlayer(scene, audio) {
       turbo = Math.min(100, turbo + dt * 18);
     }
 
-    if (vehicleMode === 'cycle' || vehicleMode === 'car') {
-      const isCar = vehicleMode === 'car';
-      const maxSpeed = isBoosting || externalBoostTimer > 0 ? (isCar ? 78 : 84) : isCar ? 49 : 54;
-      const accel = isBoosting ? 66 : isCar ? 38 : 44;
+    if (vehicleMode === 'cycle' || vehicleMode === 'car' || vehicleMode === 'gta') {
+      const isCar = vehicleMode === 'car' || vehicleMode === 'gta';
+      const maxSpeed = isBoosting || externalBoostTimer > 0 ? (isCar ? 78 : 84) : isCar ? 50 : 54;
+      const accel = isBoosting ? 66 : isCar ? 40 : 44;
 
       if (forward > 0) {
         speed = Math.min(maxSpeed, speed + accel * dt);
@@ -452,7 +485,7 @@ export function createPlayer(scene, audio) {
       }
 
       const steerFactor = Math.min(1, Math.abs(speed) / 14 + 0.38);
-      const turnRate = (isCar ? 2.0 : 2.3) * steerFactor * (speed < -1 ? -1 : 1);
+      const turnRate = (isCar ? 2.05 : 2.3) * steerFactor * (speed < -1 ? -1 : 1);
       yaw += turn * turnRate * dt;
 
       if (vehicleMode === 'cycle') {
@@ -460,10 +493,15 @@ export function createPlayer(scene, audio) {
         cycle.group.rotation.z = THREE.MathUtils.lerp(cycle.group.rotation.z, targetRoll, Math.min(1, dt * 10));
         cycle.updateVisuals(dt, speed, smoothTurn);
         avatar.setPose('cycle', elapsed, 0, smoothTurn);
-      } else {
+      } else if (vehicleMode === 'car') {
         const targetBodyRoll = -turn * 0.08 * Math.min(1, Math.abs(speed) / 30);
         car.group.rotation.z = THREE.MathUtils.lerp(car.group.rotation.z, targetBodyRoll, Math.min(1, dt * 8));
         car.updateVisuals(dt, speed, smoothTurn);
+        avatar.setPose('car', elapsed, 0, smoothTurn);
+      } else {
+        const targetBodyRoll = -turn * 0.07 * Math.min(1, Math.abs(speed) / 30);
+        gtaCar.group.rotation.z = THREE.MathUtils.lerp(gtaCar.group.rotation.z, targetBodyRoll, Math.min(1, dt * 8));
+        gtaCar.updateVisuals(dt, speed, smoothTurn);
         avatar.setPose('car', elapsed, 0, smoothTurn);
       }
     } else {
@@ -581,8 +619,8 @@ export function createPlayer(scene, audio) {
       tiltGroup.rotation.z = THREE.MathUtils.lerp(tiltGroup.rotation.z, 0, Math.min(1, dt * 8));
     }
 
-    // Rastros neon em The Grid vs Poeira realista no Mundo 357
-    if (!arActive && vehicleMode !== 'avatar') {
+    // Rastros neon em The Grid vs Poeira realista no Mundo 357 (Supercarro GTA não deixa muro neon)
+    if (!arActive && vehicleMode !== 'avatar' && vehicleMode !== 'gta') {
       if (terrainSampler) {
         trailLeft.mesh.visible = false;
         trailRight.mesh.visible = false;
@@ -632,6 +670,11 @@ export function createPlayer(scene, audio) {
       d.mesh.rotation.y += dt * 18;
       const discSpeed = 68;
       if (!d.returning) {
+        // Curva suave magnética em direção ao alvo travado
+        if (d.homingTarget && d.homingTarget.active && d.bounces === 0) {
+          const desired = d.homingTarget.position.clone().sub(d.mesh.position).normalize();
+          d.dir.lerp(desired, Math.min(1, dt * 6.5)).normalize();
+        }
         d.mesh.position.addScaledVector(d.dir, discSpeed * dt);
         d.traveled += discSpeed * dt;
         // Ricochete nas paredes circulares da Arena de Discos
@@ -667,7 +710,7 @@ export function createPlayer(scene, audio) {
       for (let t = 0; t < targetList.length; t++) {
         const target = targetList[t];
         if (!target || !target.active || d.hitIds.has(target.id)) continue;
-        if (d.mesh.position.distanceTo(target.position) <= (target.radius || 2.6) + 0.8) {
+        if (d.mesh.position.distanceTo(target.position) <= (target.radius || 2.6) + 1.4) {
           d.hitIds.add(target.id);
           d.returning = true;
           spawnSparkBurst(d.mesh.position, target.color || 0x00f3ff);
@@ -791,6 +834,9 @@ export function createPlayer(scene, audio) {
     addCameraShake,
     getAvatarConfig() {
       return avatar.config;
+    },
+    setGtaCarPaint(hex) {
+      gtaCar.setPaintColor(hex);
     },
     updateAvatarConfig,
     setVehicleMode,
