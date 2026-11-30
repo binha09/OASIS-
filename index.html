@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON OASIS // THE GRID &amp; MUNDO 357 — Mundo Aberto &amp; AR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <video id="ar-video" autoplay playsinline muted></video>
+  <canvas id="ar-sim-bg"></canvas>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Flash de Transição Dimensional -->
+  <div id="portal-flash" class="portal-flash hidden">
+    <span id="portal-flash-text">ATRAVESSANDO PORTAL // MUNDO 357</span>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="visor-brackets">
+      <span class="bracket tl"></span>
+      <span class="bracket tr"></span>
+      <span class="bracket bl"></span>
+      <span class="bracket br"></span>
+    </div>
+    <div class="scanline-overlay"></div>
+
+    <!-- Painel Superior Esquerdo: Missões / Exploração Mundo 357 -->
+    <aside class="hud-panel mission-panel" id="mission-panel">
+      <div class="panel-header">
+        <span class="badge-tag" id="mission-panel-tag">PROTOCOLO DE MISSÃO</span>
+        <span id="mission-timer" class="timer-pill hidden">01:15</span>
+      </div>
+
+      <div class="mission-tabs" id="mission-tabs">
+        <button class="m-tab active" data-mission="0" title="Missão 1 (Tecla 1)">1 • CORRIDA</button>
+        <button class="m-tab" data-mission="1" title="Missão 2 (Tecla 2)">2 • TORRES</button>
+        <button class="m-tab" data-mission="2" title="Missão 3 (Tecla 3)">3 • ENIGMA</button>
+        <button class="m-tab" data-mission="3" title="Missão 4 (Tecla 4)">4 • PORTAL AR</button>
+      </div>
+
+      <h2 id="mission-title">CARREGANDO GRADE...</h2>
+      <p id="mission-desc" class="mission-desc"></p>
+      <p id="mission-riddle" class="mission-riddle hidden"></p>
+
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-meta">
+          <span id="mission-step-label">OBJETIVO</span>
+          <span id="mission-progress-text">0 / 0</span>
+        </div>
+        <div class="progress-track">
+          <div id="mission-progress-bar" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="world357-landmarks" class="landmarks-list hidden">
+        <div><strong>• Rancho de Madeira &amp; Fogueira:</strong> Oeste da clareira</div>
+        <div><strong>• Ponte &amp; Rio:</strong> Estrada de terra ao Sul</div>
+        <div><strong>• Torre de Vigia:</strong> Colina Nordeste</div>
+        <div><strong>• Portal THE GRID:</strong> Retorno ao mundo Tron</div>
+      </div>
+
+      <div id="arena-tips" class="landmarks-list hidden">
+        <div><strong>• Clique / F:</strong> Arremessar Disco (ricocheteia nas paredes)</div>
+        <div><strong>• Shift:</strong> Esquiva rápida (protege contra discos laranja)</div>
+        <div><strong>• Clash:</strong> Discos colidindo no ar explodem em faíscas!</div>
+      </div>
+    </aside>
+
+    <!-- Painel Superior Central: HUD do Duelo Disc Wars (somente na Arena) -->
+    <div id="arena-hud" class="arena-hud hidden">
+      <div class="arena-hud-top">
+        <span id="arena-round-label" class="arena-round">DISC WARS • ROUND 1/3</span>
+        <button id="btn-restart-duel" class="hud-btn accent-arena">REINICIAR DUELO</button>
+      </div>
+      <div class="duel-bars">
+        <div class="duel-bar-col">
+          <div class="duel-bar-meta"><span>SEU ESCUDO</span><span id="arena-player-hp-text">100%</span></div>
+          <div class="progress-track"><div id="arena-player-hp-bar" class="progress-fill"></div></div>
+        </div>
+        <div class="duel-vs">VS</div>
+        <div class="duel-bar-col">
+          <div class="duel-bar-meta"><span id="arena-boss-name">RINZLER</span><span id="arena-boss-hp-text">4 / 4</span></div>
+          <div class="progress-track"><div id="arena-boss-hp-bar" class="progress-fill orange"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="damage-vignette" class="damage-vignette"></div>
+
+    <!-- Painel Superior Direito: Status, Veículos, Personalizador & Ações -->
+    <aside class="hud-panel status-panel">
+      <div class="status-top">
+        <div class="sector-block">
+          <span class="micro-label" id="world-label">THE GRID // OASIS</span>
+          <span id="sector-name" class="sector-value">HUB CENTRAL // OASIS</span>
+        </div>
+        <div class="credits-block">
+          <span class="micro-label">CRÉDITOS OASIS</span>
+          <span id="credits-value" class="credits-value">0 CR</span>
+        </div>
+      </div>
+
+      <div class="keys-row" id="keys-row">
+        <div class="key-slot" data-key="0" title="Chave de Cobre (Missão 1)">
+          <span class="key-gem copper"></span>
+          <span>COBRE</span>
+        </div>
+        <div class="key-slot" data-key="1" title="Chave de Jade (Missão 2)">
+          <span class="key-gem jade"></span>
+          <span>JADE</span>
+        </div>
+        <div class="key-slot" data-key="2" title="Chave de Cristal (Missão 3)">
+          <span class="key-gem crystal"></span>
+          <span>CRISTAL</span>
+        </div>
+      </div>
+
+      <!-- Seletor direto: Avatar / Light Cycle / Light Runner (Carro) -->
+      <div class="vehicle-switcher" id="vehicle-switcher">
+        <button class="v-tab active" data-mode="cycle">MOTO TRON</button>
+        <button class="v-tab" data-mode="car">CARRO RUNNER</button>
+        <button class="v-tab" data-mode="avatar">AVATAR A PÉ</button>
+      </div>
+
+      <div class="action-bar">
+        <button id="btn-customizer" class="hud-btn accent-gold" title="Personalizar Aparência do Avatar (P)">
+          PERSONAGEM [P]
+        </button>
+        <button id="btn-portal357" class="hud-btn accent-357" title="Ir ao Portal / Mundo 357">
+          MUNDO 357
+        </button>
+        <button id="btn-arena" class="hud-btn accent-arena" title="Entrar na Arena de Discos (Disc Wars)">
+          ARENA DISCO
+        </button>
+        <button id="btn-ar" class="hud-btn accent-ar" title="Alternar Realidade Aumentada (R)">
+          <span class="btn-dot"></span>MODO AR [R]
+        </button>
+        <button id="btn-webxr" class="hud-btn hidden" title="Sessão WebXR Nativa">
+          WEBXR
+        </button>
+        <button id="btn-camera" class="hud-btn" title="Alternar 3ª / 1ª Pessoa (C)">
+          CÂMERA [C]
+        </button>
+        <button id="btn-audio" class="hud-btn" title="Ligar/Silenciar Áudio (M)">
+          SOM [M]
+        </button>
+        <button id="btn-help" class="hud-btn" title="Controles (H)">
+          [H]
+        </button>
+      </div>
+    </aside>
+
+    <div id="waypoints-layer"></div>
+
+    <div id="reticle" class="reticle">
+      <span class="ret-ring"></span>
+      <span class="ret-cross"></span>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <!-- Radar Holográfico -->
+    <div class="hud-panel radar-panel">
+      <canvas id="radar-canvas" width="180" height="180"></canvas>
+      <div class="radar-footer">
+        <span id="radar-title">RADAR DA GRADE</span>
+        <span id="radar-coords">0, 0</span>
+      </div>
+    </div>
+
+    <!-- Telemetria -->
+    <div class="hud-panel telemetry-panel">
+      <div class="mode-badges">
+        <span id="mode-badge" class="mode-pill">LIGHT CYCLE</span>
+        <span id="ar-badge" class="mode-pill ar-pill hidden">VISOR AR ATIVO</span>
+      </div>
+
+      <div class="speed-display">
+        <span id="speed-value">0</span>
+        <span class="speed-unit">KM/H</span>
+      </div>
+
+      <div class="meter-group">
+        <div class="meter-label">
+          <span>TURBO [SHIFT]</span>
+          <span id="turbo-pct">100%</span>
+        </div>
+        <div class="progress-track small">
+          <div id="turbo-bar" class="progress-fill amber"></div>
+        </div>
+      </div>
+
+      <div class="abilities-row">
+        <div class="ability-chip" id="ability-disc">
+          <span class="ab-key">CLIQUE / F</span>
+          <span class="ab-name">DISCO</span>
+        </div>
+        <div class="ability-chip" id="ability-scan">
+          <span class="ab-key">E</span>
+          <span class="ab-name">SCANNER AR</span>
+          <span id="scan-cooldown" class="ab-cd">PRONTO</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controles Touch Mobile -->
+    <div id="touch-controls" class="touch-controls">
+      <div class="touch-pad">
+        <button class="t-btn" data-key="KeyW">▲</button>
+        <div class="t-row">
+          <button class="t-btn" data-key="KeyA">◀</button>
+          <button class="t-btn" data-key="KeyS">▼</button>
+          <button class="t-btn" data-key="KeyD">▶</button>
+        </div>
+      </div>
+      <div class="touch-actions">
+        <button class="t-btn wide" data-action="disc">DISCO</button>
+        <button class="t-btn wide" data-action="scan">SCAN</button>
+        <button class="t-btn wide" data-key="ShiftLeft">TURBO</button>
+        <button class="t-btn wide" data-key="Space">SALTO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Estúdio Personalizador de Avatar 3D ao Vivo (Painel Esquerdo) -->
+  <aside id="avatar-modal" class="customizer-drawer hidden">
+    <div class="cust-header">
+      <div>
+        <span class="badge-tag">IDENTIDADE OASIS</span>
+        <h3>PERSONALIZAR AVATAR</h3>
+      </div>
+      <button id="btn-close-customizer" class="hud-btn accent-gold">CONCLUIR [P]</button>
+    </div>
+
+    <div class="cust-body">
+      <div class="cust-section">
+        <label>TOM DE PELE</label>
+        <div class="swatch-row" id="swatches-skin"></div>
+      </div>
+
+      <div class="cust-section">
+        <label>CABELO / CHAPÉU / CAPACETE</label>
+        <div class="pill-grid" id="pills-hair">
+          <button class="c-pill active" data-hair="short">Curto</button>
+          <button class="c-pill" data-hair="long">Longo</button>
+          <button class="c-pill" data-hair="undercut">Undercut</button>
+          <button class="c-pill" data-hair="bald">Careca</button>
+          <button class="c-pill" data-hair="cowboy">Chapéu RDR2</button>
+          <button class="c-pill" data-hair="helmet">Capacete</button>
+        </div>
+      </div>
+
+      <div class="cust-section">
+        <label>COR DO CABELO</label>
+        <div class="swatch-row" id="swatches-hair"></div>
+      </div>
+
+      <div class="cust-section">
+        <label>ESTILO / ROUPA</label>
+        <div class="pill-grid" id="pills-outfit">
+          <button class="c-pill active" data-outfit="tron">Traje Tron</button>
+          <button class="c-pill" data-outfit="urban">Urbano GTA</button>
+          <button class="c-pill" data-outfit="western">Fora-da-Lei RDR2</button>
+          <button class="c-pill" data-outfit="tactical">Tático</button>
+        </div>
+      </div>
+
+      <div class="cust-section">
+        <label>COR DA ROUPA</label>
+        <div class="swatch-row" id="swatches-outfit"></div>
+      </div>
+
+      <div class="cust-section">
+        <label>COR NEON / LENÇO</label>
+        <div class="swatch-row" id="swatches-accent"></div>
+      </div>
+
+      <div class="cust-section">
+        <label>PORTE FÍSICO</label>
+        <div class="pill-grid three" id="pills-build">
+          <button class="c-pill" data-build="slim">Esguio</button>
+          <button class="c-pill active" data-build="athletic">Atlético</button>
+          <button class="c-pill" data-build="broad">Robusto</button>
+        </div>
+      </div>
+
+      <div class="cust-section">
+        <label>ACESSÓRIO</label>
+        <div class="pill-grid" id="pills-acc">
+          <button class="c-pill active" data-acc="none">Nenhum</button>
+          <button class="c-pill" data-acc="sunglasses">Óculos</button>
+          <button class="c-pill" data-acc="visor">Visor AR</button>
+          <button class="c-pill" data-acc="disc">Disco</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cust-footer">
+      Arraste no cenário 3D para girar o personagem em 360°.
+    </div>
+  </aside>
+
+  <!-- Tela Inicial -->
+  <div id="start-screen" class="modal-backdrop">
+    <div class="start-card">
+      <div class="eyebrow">SISTEMA GRID // MUNDO 357 // PROTOCOLO OASIS</div>
+      <h1>NEON OASIS<span class="title-sub">THE GRID &amp; MUNDO 357</span></h1>
+      <p class="intro-copy">
+        Personalize seu <strong>avatar humano realista</strong>, pilote a <em>Light Cycle Gen-5</em> ou o
+        carro <em>Light Runner</em>, cumpra missões pelas Chaves do OASIS e atravesse o portal
+        <strong>MUNDO 357</strong> para explorar uma fronteira realista com matos, árvores, rio e rancho
+        inspirada em <strong>Red Dead Redemption 2</strong> e <strong>GTA</strong>.
+      </p>
+
+      <div class="controls-grid-mini">
+        <div><span>W A S D</span> Mover / Pilotar</div>
+        <div><span>V</span> Moto / Carro / Avatar</div>
+        <div><span>P</span> Personalizar Avatar</div>
+        <div><span>CLIQUE / F</span> Lançar Disco</div>
+        <div><span>E</span> Scanner AR</div>
+        <div><span>R</span> Modo Câmera AR</div>
+      </div>
+
+      <div class="start-actions">
+        <button id="btn-start-3d" class="cta-primary">
+          ENTRAR NA GRADE (MUNDO ABERTO 3D)
+        </button>
+        <button id="btn-start-ar" class="cta-secondary">
+          INICIAR EM MODO AR (CÂMERA)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Ajuda -->
+  <div id="controls-modal" class="modal-backdrop hidden">
+    <div class="help-card">
+      <div class="help-header">
+        <h3>CONTROLES DO SISTEMA</h3>
+        <button id="btn-close-help" class="hud-btn">FECHAR [H]</button>
+      </div>
+      <ul class="help-list">
+        <li><strong>W A S D / Setas:</strong> Pilotar moto/carro ou caminhar/correr com o avatar.</li>
+        <li><strong>Shift:</strong> Turbo de alta velocidade / Corrida rápida.</li>
+        <li><strong>Espaço:</strong> Salto / manobra em rampas.</li>
+        <li><strong>V / Tab:</strong> Alternar entre <em>Light Cycle Gen-5</em>, <em>Carro Light Runner</em> e <em>Avatar a pé</em>.</li>
+        <li><strong>P:</strong> Abrir Estúdio 3D para personalizar rosto, cabelo/chapéu, roupa e estilo.</li>
+        <li><strong>Portal MUNDO 357:</strong> Atravesse o portal verde/dourado na Grade para entrar na fronteira realista RDR2/GTA!</li>
+        <li><strong>Clique Esquerdo / F:</strong> Arremessar Disco de Identidade. | <strong>E:</strong> Scanner AR.</li>
+        <li><strong>R:</strong> Modo Realidade Aumentada | <strong>C:</strong> Câmera 3ª / 1ª Pessoa | <strong>1–4:</strong> Missões.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
