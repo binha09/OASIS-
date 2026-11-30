@@ -11,6 +11,7 @@ export function createHUD(callbacks) {
   const progressWrapEl = document.getElementById('progress-wrap');
   const landmarksEl = document.getElementById('world357-landmarks');
   const arenaTipsEl = document.getElementById('arena-tips');
+  const cityLandmarksEl = document.getElementById('city-landmarks');
   const arenaHudEl = document.getElementById('arena-hud');
   const arenaRoundLabelEl = document.getElementById('arena-round-label');
   const arenaPlayerHpTextEl = document.getElementById('arena-player-hp-text');
@@ -46,6 +47,8 @@ export function createHUD(callbacks) {
   const btnAR = document.getElementById('btn-ar');
   const btnWebXR = document.getElementById('btn-webxr');
   const btnCustomizer = document.getElementById('btn-customizer');
+  const btnCity = document.getElementById('btn-city');
+  const btnDayNight = document.getElementById('btn-daynight');
   const btnPortal357 = document.getElementById('btn-portal357');
   const btnArena = document.getElementById('btn-arena');
   const btnCamera = document.getElementById('btn-camera');
@@ -76,6 +79,8 @@ export function createHUD(callbacks) {
   btnCustomizer.addEventListener('click', () => callbacks.onToggleCustomizer());
   btnCloseCustomizer.addEventListener('click', () => callbacks.onToggleCustomizer(false));
   btnPortal357.addEventListener('click', () => callbacks.onPortalAction());
+  btnCity.addEventListener('click', () => callbacks.onCityAction());
+  btnDayNight.addEventListener('click', () => callbacks.onToggleDayNight());
   btnArena.addEventListener('click', () => callbacks.onArenaAction());
   btnRestartDuel?.addEventListener('click', () => callbacks.onRestartDuel());
   btnCamera.addEventListener('click', () => callbacks.onToggleCamera());
@@ -174,13 +179,19 @@ export function createHUD(callbacks) {
   function setWorldUI(worldName, savedMissionState) {
     const is357 = worldName === 'world357';
     const isArena = worldName === 'arena';
+    const isCity = worldName === 'city';
+    const isGrid = worldName === 'grid';
 
-    worldLabelEl.textContent = is357
+    worldLabelEl.textContent = isCity
+      ? 'METRÓPOLE // CIDADE GTA'
+      : is357
       ? 'MUNDO 357 // FRONTEIRA'
       : isArena
       ? 'THE GRID // ARENA DE DISCOS'
       : 'THE GRID // OASIS';
-    radarTitleEl.textContent = is357
+    radarTitleEl.textContent = isCity
+      ? 'GPS DA CIDADE'
+      : is357
       ? 'MAPA MUNDO 357'
       : isArena
       ? 'RADAR DA ARENA'
@@ -188,15 +199,25 @@ export function createHUD(callbacks) {
 
     btnPortal357.textContent = is357 ? 'VOLTAR GRID' : 'MUNDO 357';
     btnArena.textContent = isArena ? 'SAIR ARENA' : 'ARENA DISCO';
+    btnCity.textContent = isCity ? 'VOLTAR GRID' : 'CIDADE GTA';
+    btnDayNight.classList.toggle('hidden', !isCity);
 
-    missionTabsEl.classList.toggle('hidden', is357 || isArena);
-    progressWrapEl.classList.toggle('hidden', is357 || isArena);
-    keysRowEl.classList.toggle('hidden', is357 || isArena);
+    missionTabsEl.classList.toggle('hidden', !isGrid);
+    progressWrapEl.classList.toggle('hidden', !isGrid);
+    keysRowEl.classList.toggle('hidden', !isGrid);
     landmarksEl.classList.toggle('hidden', !is357);
     arenaTipsEl.classList.toggle('hidden', !isArena);
+    cityLandmarksEl.classList.toggle('hidden', !isCity);
     arenaHudEl.classList.toggle('hidden', !isArena);
 
-    if (is357) {
+    if (isCity) {
+      missionPanelTagEl.textContent = 'MODO LIVRE // METRÓPOLE';
+      timerEl.classList.add('hidden');
+      missionRiddleEl.classList.add('hidden');
+      missionTitleEl.textContent = 'CIDADE METRÓPOLE — GTA';
+      missionDescEl.textContent =
+        'Dirija pelas avenidas com tráfego, semáforos, lojas iluminadas, calçadas, palmeiras e pedestres.';
+    } else if (is357) {
       missionPanelTagEl.textContent = 'MUNDO ABERTO REALISTA';
       timerEl.classList.add('hidden');
       missionRiddleEl.classList.add('hidden');
@@ -297,6 +318,12 @@ export function createHUD(callbacks) {
   }
 
   function computeSectorName(pos, worldName) {
+    if (worldName === 'city') {
+      if (Math.hypot(pos.x - 45, pos.z + 45) < 40) return 'PRAÇA CENTRAL & PARQUE';
+      if (Math.abs(pos.x) < 16) return 'AVENIDA CENTRAL';
+      if (Math.abs(pos.z) < 16) return 'BOULEVARD COMERCIAL';
+      return 'CENTRO // DISTRITO DAS LOJAS';
+    }
     if (worldName === 'arena') return 'COLISEU // PLATAFORMA DE VIDRO';
     if (worldName === 'world357') {
       if (Math.hypot(pos.x + 36, pos.z + 22) < 35) return 'RANCHO DA FRONTEIRA';

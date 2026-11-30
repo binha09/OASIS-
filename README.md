@@ -9,6 +9,7 @@ Protótipo 3D em **Three.js + Vite** inspirado em *Tron: O Legado*, *Jogador Nº
 - **Personalizador de Avatar 3D (`P`):** altere tom de pele, cabelo/chapéu/capacete, roupas (Tron, Urbano GTA, Fora-da-Lei RDR2, Tático), cores e acessórios em tempo real.
 - **Portal `MUNDO 357`:** fronteira aberta realista ao pôr do sol com sombras em tempo real, colinas, árvores, matos balançando ao vento, rio animado, ponte de madeira e rancho com fogueira.
 - **Arena de Discos (Disc Wars):** piso de vidro espelhado em tempo real (`Reflector`), coliseu de 4 andares com 1.200 espectadores iluminados, holofotes volumétricos, placas destrutíveis e duelo em 3 rounds contra Rinzler/Clu.
+- **Cidade Realista (estilo GTA):** 16 quarteirões com avenidas asfaltadas, faixas de pedestres, semáforos funcionando, prédios texturizados, lojas iluminadas, tráfego de carros, pedestres, praça central e alternância **Dia / Noite (`L`)**.
 
 ## Como executar localmente
 

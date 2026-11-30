@@ -68,6 +68,13 @@
         <div><strong>• Shift:</strong> Esquiva rápida (protege contra discos laranja)</div>
         <div><strong>• Clash:</strong> Discos colidindo no ar explodem em faíscas!</div>
       </div>
+
+      <div id="city-landmarks" class="landmarks-list hidden">
+        <div><strong>• Avenidas &amp; Lojas:</strong> Mercado 24H, Moda Urbana, Cine Oasis, Banco</div>
+        <div><strong>• Tecla [L]:</strong> Alternar pôr do sol (Dia) e cidade iluminada (Noite)</div>
+        <div><strong>• Tecla [P]:</strong> Personalizar roupa/estilo do seu personagem</div>
+        <div><strong>• Praça Central:</strong> Parque com fonte e portal de volta à Grade</div>
+      </div>
     </aside>
 
     <!-- Painel Superior Central: HUD do Duelo Disc Wars (somente na Arena) -->
@@ -129,6 +136,12 @@
       <div class="action-bar">
         <button id="btn-customizer" class="hud-btn accent-gold" title="Personalizar Aparência do Avatar (P)">
           PERSONAGEM [P]
+        </button>
+        <button id="btn-city" class="hud-btn accent-city" title="Explorar Cidade Realista estilo GTA">
+          CIDADE GTA
+        </button>
+        <button id="btn-daynight" class="hud-btn hidden" title="Alternar Dia / Noite na Cidade (L)">
+          DIA / NOITE [L]
         </button>
         <button id="btn-portal357" class="hud-btn accent-357" title="Ir ao Portal / Mundo 357">
           MUNDO 357
@@ -326,11 +339,14 @@
       </div>
 
       <div class="start-actions">
-        <button id="btn-start-3d" class="cta-primary">
-          ENTRAR NA GRADE (MUNDO ABERTO 3D)
+        <button id="btn-start-city" class="cta-primary">
+          CIDADE REALISTA (ESTILO GTA)
+        </button>
+        <button id="btn-start-3d" class="cta-secondary">
+          ENTRAR NA GRADE (TRON)
         </button>
         <button id="btn-start-ar" class="cta-secondary">
-          INICIAR EM MODO AR (CÂMERA)
+          MODO AR (CÂMERA)
         </button>
       </div>
     </div>

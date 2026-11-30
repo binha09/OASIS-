@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SoundEngine } from './audio.js';
 import { createWorld } from './world.js';
 import { createWorld357 } from './world357.js';
+import { createWorldCity } from './worldCity.js';
 import { createDiscArena } from './discArena.js';
 import { createPlayer } from './player.js';
 import { createARController } from './ar.js';
@@ -17,6 +18,7 @@ import { createHUD } from './hud.js';
 const canvas = document.getElementById('game-canvas');
 const startScreen = document.getElementById('start-screen');
 const controlsModal = document.getElementById('controls-modal');
+const btnStartCity = document.getElementById('btn-start-city');
 const btnStart3D = document.getElementById('btn-start-3d');
 const btnStartAR = document.getElementById('btn-start-ar');
 const btnCloseHelp = document.getElementById('btn-close-help');
@@ -52,66 +54,88 @@ composer.addPass(new OutputPass());
 const audio = new SoundEngine();
 const worldGrid = createWorld(scene, renderer);
 const world357 = createWorld357(scene);
+const worldCity = createWorldCity(scene);
 const player = createPlayer(scene, audio);
 
-let activeWorld = 'grid'; // 'grid' | 'world357' | 'arena'
+let activeWorld = 'grid'; // 'grid' | 'world357' | 'arena' | 'city'
 let prevVehicleBeforeArena = 'cycle';
 let portalCooldown = 0;
 let missions = null;
 let arController = null;
 let discArena = null;
 
+function applyCityBloom() {
+  if (worldCity.isNight) {
+    bloomPass.strength = 0.62;
+    bloomPass.threshold = 0.78;
+    renderer.toneMappingExposure = 1.08;
+    scene.environmentIntensity = 0.42;
+  } else {
+    bloomPass.strength = 0.2;
+    bloomPass.threshold = 0.94;
+    renderer.toneMappingExposure = 1.05;
+    scene.environmentIntensity = 0.38;
+  }
+}
+
 function applyWorldVisibility(arActive) {
   if (arActive) {
     worldGrid.setARVisibility(true);
     world357.setActive(false);
+    worldCity.setActive(false);
     discArena.setActive(false);
     scene.fog = null;
     return;
   }
 
+  worldGrid.setARVisibility(activeWorld !== 'grid');
+  world357.setActive(activeWorld === 'world357');
+  worldCity.setActive(activeWorld === 'city');
+  discArena.setActive(activeWorld === 'arena');
+
   if (activeWorld === 'grid') {
-    world357.setActive(false);
-    discArena.setActive(false);
-    worldGrid.setARVisibility(false);
     bloomPass.strength = 0.82;
     bloomPass.threshold = 0.74;
     renderer.toneMappingExposure = 1.12;
     scene.environmentIntensity = 0.65;
   } else if (activeWorld === 'world357') {
-    worldGrid.setARVisibility(true);
-    discArena.setActive(false);
-    world357.setActive(true);
     bloomPass.strength = 0.22;
     bloomPass.threshold = 0.92;
     renderer.toneMappingExposure = 1.05;
     scene.environmentIntensity = 0.35;
   } else if (activeWorld === 'arena') {
-    worldGrid.setARVisibility(true);
-    world357.setActive(false);
-    discArena.setActive(true);
     bloomPass.strength = 0.55;
     bloomPass.threshold = 0.86;
     renderer.toneMappingExposure = 1.02;
     scene.environmentIntensity = 0.45;
+  } else if (activeWorld === 'city') {
+    applyCityBloom();
   }
 }
 
-function switchWorld(targetWorld) {
-  if (activeWorld === targetWorld || portalCooldown > 0) return;
+function switchWorld(targetWorld, skipFlash = false) {
+  if (activeWorld === targetWorld || (portalCooldown > 0 && !skipFlash)) return;
   if (arController.isActive) {
     arController.disableAR();
   }
 
   const wasArena = activeWorld === 'arena';
-  portalCooldown = 2.6;
+  portalCooldown = 2.4;
   activeWorld = targetWorld;
-  audio.playPortalWarp();
+  if (!skipFlash) audio.playPortalWarp();
   audio.setWorldAmbience(targetWorld);
 
-  if (targetWorld === 'world357') {
+  if (targetWorld === 'city') {
     if (wasArena) player.setVehicleMode(prevVehicleBeforeArena);
-    hud.showPortalFlash('ATRAVESSANDO PORTAL // MUNDO 357');
+    if (player.vehicleMode === 'cycle') player.setVehicleMode('car');
+    if (!skipFlash) hud.showPortalFlash('ENTRANDO // CIDADE METRÓPOLE GTA');
+    applyWorldVisibility(false);
+    player.teleportTo(0, 0, 26, 0);
+    hud.setWorldUI('city', hud.lastMissionUI);
+    hud.showToast('CIDADE REALISTA — PRESSIONE [L] PARA DIA/NOITE', 'gold');
+  } else if (targetWorld === 'world357') {
+    if (wasArena) player.setVehicleMode(prevVehicleBeforeArena);
+    if (!skipFlash) hud.showPortalFlash('ATRAVESSANDO PORTAL // MUNDO 357');
     applyWorldVisibility(false);
     const spawnY = world357.getTerrainHeight(0, 6);
     player.teleportTo(0, spawnY + 0.3, 6, 0);
@@ -120,14 +144,14 @@ function switchWorld(targetWorld) {
   } else if (targetWorld === 'arena') {
     prevVehicleBeforeArena = player.vehicleMode;
     player.setVehicleMode('avatar');
-    hud.showPortalFlash('ENTRANDO // ARENA DE DISCOS');
+    if (!skipFlash) hud.showPortalFlash('ENTRANDO // ARENA DE DISCOS');
     applyWorldVisibility(false);
     player.teleportTo(0, 0, 15, 0);
     hud.setWorldUI('arena', hud.lastMissionUI);
     hud.showToast('DISC WARS — DERROTE O CAMPEÃO NA ARENA!', 'gold');
   } else {
     if (wasArena) player.setVehicleMode(prevVehicleBeforeArena);
-    hud.showPortalFlash('RETORNANDO // THE GRID');
+    if (!skipFlash) hud.showPortalFlash('RETORNANDO // THE GRID');
     applyWorldVisibility(false);
     player.teleportTo(0, 0, 42, 0);
     hud.setWorldUI('grid', hud.lastMissionUI);
@@ -164,6 +188,17 @@ const hud = createHUD({
   onToggleCustomizer: (force) => {
     audio.init();
     toggleCustomizer(force);
+  },
+  onCityAction: () => {
+    audio.init();
+    if (activeWorld === 'city') switchWorld('grid');
+    else switchWorld('city');
+  },
+  onToggleDayNight: () => {
+    if (activeWorld !== 'city') return;
+    const night = worldCity.toggleDayNight();
+    applyCityBloom();
+    hud.showToast(night ? 'CIDADE À NOITE // LUZES LIGADAS' : 'CIDADE AO ENTARDECER // DIA');
   },
   onPortalAction: () => {
     audio.init();
@@ -215,22 +250,25 @@ missions.startMission(0);
 
 let gameStarted = false;
 
-async function startGame(launchAR) {
+async function startGame(mode) {
   audio.init();
   startScreen.classList.add('hidden');
   hud.showHUD();
   gameStarted = true;
 
-  if (launchAR) {
+  if (mode === 'ar') {
     await arController.enableAR(player.position, player.yaw);
     missions.startMission(3);
+  } else if (mode === 'city') {
+    switchWorld('city', true);
   } else {
-    hud.showToast('EXPLORE A GRADE, A ARENA DE DISCOS OU O MUNDO 357');
+    hud.showToast('EXPLORE A GRADE, A CIDADE GTA, A ARENA OU O MUNDO 357');
   }
 }
 
-btnStart3D.addEventListener('click', () => startGame(false));
-btnStartAR.addEventListener('click', () => startGame(true));
+btnStartCity.addEventListener('click', () => startGame('city'));
+btnStart3D.addEventListener('click', () => startGame('grid'));
+btnStartAR.addEventListener('click', () => startGame('ar'));
 btnCloseHelp.addEventListener('click', () => controlsModal.classList.add('hidden'));
 
 // Eventos de Teclado
@@ -246,7 +284,11 @@ window.addEventListener('keydown', (e) => {
 
   player.setKey(e.code, true);
 
-  if (e.code === 'KeyF') {
+  if (e.code === 'KeyL' && activeWorld === 'city') {
+    const night = worldCity.toggleDayNight();
+    applyCityBloom();
+    hud.showToast(night ? 'CIDADE À NOITE // LUZES LIGADAS' : 'CIDADE AO ENTARDECER // DIA');
+  } else if (e.code === 'KeyF') {
     player.throwDisc(camera);
   } else if (e.code === 'KeyE') {
     if (player.triggerScanner()) {
@@ -360,19 +402,34 @@ function animate() {
     worldGrid.update(dt, elapsed, player.position);
   } else if (activeWorld === 'world357') {
     world357.update(dt, elapsed, player.position);
+  } else if (activeWorld === 'city') {
+    worldCity.update(dt, elapsed, player.position);
   } else if (activeWorld === 'arena') {
     discArena.update(dt, elapsed, player.getActiveDiscs());
   }
 
   if (gameStarted) {
-    const currentWorldObj = activeWorld === 'grid' ? worldGrid : activeWorld === 'world357' ? world357 : null;
+    const currentWorldObj =
+      activeWorld === 'grid'
+        ? worldGrid
+        : activeWorld === 'world357'
+        ? world357
+        : activeWorld === 'city'
+        ? worldCity
+        : null;
     const terrainSampler = activeWorld === 'world357' ? world357 : null;
-    const activeTargets = activeWorld === 'grid' ? missions.discTargets : activeWorld === 'arena' ? discArena.discTargets : [];
-    const onHit = activeWorld === 'grid'
-      ? (t) => missions.onDiscHit(t)
-      : activeWorld === 'arena'
-      ? (t) => discArena.onDiscHit(t)
-      : null;
+    const activeTargets =
+      activeWorld === 'grid'
+        ? missions.discTargets
+        : activeWorld === 'arena'
+        ? discArena.discTargets
+        : [];
+    const onHit =
+      activeWorld === 'grid'
+        ? (t) => missions.onDiscHit(t)
+        : activeWorld === 'arena'
+        ? (t) => discArena.onDiscHit(t)
+        : null;
 
     player.update(
       dt,
@@ -408,6 +465,14 @@ function animate() {
         );
         if (distRet < 5.5) switchWorld('grid');
       }
+    } else if (activeWorld === 'city') {
+      if (!arController.isActive && !player.customizerActive && portalCooldown <= 0) {
+        const distRet = Math.hypot(
+          player.position.x - worldCity.returnPortalPos.x,
+          player.position.z - worldCity.returnPortalPos.z
+        );
+        if (distRet < 5.0) switchWorld('grid');
+      }
     } else if (activeWorld === 'arena') {
       if (!arController.isActive && !player.customizerActive && portalCooldown <= 0) {
         const distExit = Math.hypot(
@@ -442,6 +507,24 @@ function animate() {
           ...missions.getRadarTargets(),
           { x: worldGrid.portal357Pos.x, z: worldGrid.portal357Pos.z, color: '#00ff9d', size: 5 },
           { x: worldGrid.arenaPortalPos.x, z: worldGrid.arenaPortalPos.z, color: '#ff4500', size: 5 }
+        ];
+      } else if (activeWorld === 'city') {
+        waypoints = [
+          {
+            position: worldCity.plazaPos.clone().add(new THREE.Vector3(0, 6, 0)),
+            label: 'PRAÇA CENTRAL',
+            amber: false
+          },
+          {
+            position: worldCity.returnPortalPos.clone().add(new THREE.Vector3(0, 7, 0)),
+            label: 'PORTAL THE GRID',
+            amber: true
+          }
+        ];
+        radarTargets = [
+          { x: worldCity.plazaPos.x, z: worldCity.plazaPos.z, color: '#00e676', size: 4.5 },
+          { x: worldCity.returnPortalPos.x, z: worldCity.returnPortalPos.z, color: '#00f3ff', size: 5 },
+          ...worldCity.shopLandmarks.map((s) => ({ x: s.x, z: s.z, color: '#ffab40', size: 3.5 }))
         ];
       } else if (activeWorld === 'world357') {
         waypoints = [
@@ -490,7 +573,15 @@ function animate() {
     renderer.setClearColor(0x000000, 0);
     renderer.render(scene, camera);
   } else {
-    renderer.setClearColor(activeWorld === 'world357' ? 0x876b50 : 0x02050d, 1);
+    const clearCol =
+      activeWorld === 'world357'
+        ? 0x876b50
+        : activeWorld === 'city'
+        ? worldCity.isNight
+          ? 0x060b18
+          : 0x8fb2d6
+        : 0x02050d;
+    renderer.setClearColor(clearCol, 1);
     composer.render();
   }
 }

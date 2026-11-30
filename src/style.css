@@ -384,6 +384,12 @@ body {
   color: #b8ffe3;
 }
 
+.hud-btn.accent-city {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.18);
+  color: #e0f7ff;
+}
+
 .hud-btn.accent-arena {
   border-color: #ff5500;
   background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(255, 68, 0, 0.22));

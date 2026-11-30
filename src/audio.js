@@ -114,7 +114,7 @@ export class SoundEngine {
     const isGridOrArena = worldName === 'grid' || worldName === 'arena';
     const droneLevel = worldName === 'arena' ? 0.18 : worldName === 'grid' ? 0.14 : 0.0;
     this.droneGain.gain.setTargetAtTime(isGridOrArena ? droneLevel : 0.0, now, 0.4);
-    this.windGain.gain.setTargetAtTime(worldName === 'world357' ? 0.1 : 0.0, now, 0.4);
+    this.windGain.gain.setTargetAtTime(worldName === 'world357' ? 0.1 : worldName === 'city' ? 0.055 : 0.0, now, 0.4);
   }
 
   toggleMute() {
